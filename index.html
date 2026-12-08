@@ -90,6 +90,10 @@ ul.tasks{list-style:none;margin:0;padding:0}
 .task.now{outline:2px solid #E0A12E;outline-offset:0}
 .task .play{width:44px;height:44px;flex:none;border-radius:50%;background:var(--c);color:var(--surface);font-size:15px;display:grid;place-items:center}
 .task .more{border-top:1px solid var(--line);padding:8px}
+.task.cal{background:transparent;border-style:dashed;border-left:5px solid var(--muted)}
+.task.cal .calic{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--muted)}
+.calday{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.calday span{border:1px dashed var(--line);border-radius:999px;padding:3px 10px;font-size:.88rem;color:var(--muted)}
 .slot{border:1px dashed var(--line);border-radius:10px;padding:11px 14px;color:var(--muted);margin-bottom:8px;font-size:.95rem}
 
 .field{display:block;margin-bottom:10px}
@@ -322,7 +326,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function defTargets(){return{tanulas:{wd:5,we:2},munka:{wd:30,we:0},szabad:{wd:7,we:6},pihenes:{wd:15,we:8},edzes:{wd:5,we:2}}}
 function defaults(){return{v:2,updatedAt:0,
   settings:{targets:defTargets(),focus:50,brk:10,pet:{on:true,species:"kutya",name:""},eq:{on:true,freq:"napi"},simple:true},
-  tasks:[],log:{},hourLog:{},reviews:{},timer:null,plan:{},sessions:[],reflect:null,petMins:0,morning:{},onboarded:false,weekly:{},sug:{},feel:[],eqd:{},eqDone:0,breaths:0,lastSeen:""}}
+  tasks:[],log:{},hourLog:{},reviews:{},timer:null,plan:{},sessions:[],reflect:null,petMins:0,morning:{},onboarded:false,weekly:{},sug:{},feel:[],eqd:{},eqDone:0,breaths:0,lastSeen:"",cal:{events:[],loadedAt:0}}}
 function normalize(d){d=JSON.parse(JSON.stringify(d||{}));const b=defaults(),ds=d.settings||{};
   const s=Object.assign(b,d);s.v=2;
   s.settings=Object.assign(b.settings,ds);
@@ -337,7 +341,8 @@ function normalize(d){d=JSON.parse(JSON.stringify(d||{}));const b=defaults(),ds=
   s.settings.eq=Object.assign({on:true,freq:"napi"},ds.eq||{});s.settings.simple=ds.simple!==undefined?!!ds.simple:true;
   s.onboarded=d.onboarded!==undefined?!!d.onboarded:!!((Array.isArray(d.tasks)&&d.tasks.length)||(Array.isArray(d.sessions)&&d.sessions.length));
   if(["kutya","macska","nyul","horcsog","felho","moha"].indexOf(s.settings.pet.species)<0)s.settings.pet.species="kutya";
-  s.settings.pet.name=String(s.settings.pet.name||"").slice(0,20);return s}
+  s.settings.pet.name=String(s.settings.pet.name||"").slice(0,20);
+  const c=d.cal&&typeof d.cal==="object"?d.cal:{};s.cal={events:Array.isArray(c.events)?c.events.filter(e=>e&&typeof e.date==="string"&&typeof e.title==="string"):[],loadedAt:+c.loadedAt||0};return s}
 
 let S=defaults(),view="ma",dayOff=0,openId=null,formMode="munka",formPlan=50,confirmReset=false,pendingImport=null,petRename=false,introStep=0,
     flash="",startFor=null,startDur=0,capOpen=false,deep=false,awayNote="",feelSel="",feelPet="",petMore=false,eqOpen=false,openSecs=new Set(),feelReply="",feelOpen=false,breathOn=0,eqAsk=false,syncOn=false,pDate=null,editId=null,editMode="munka";
@@ -409,8 +414,12 @@ function dayPlanMins(d){const by={};MK.forEach(k=>by[k]=0);
 function workoutMins(d,p){const t=S.tasks.find(x=>x.date===d&&x.mode==="edzes"&&x.start);return t?t.plan:60}
 /* Other tasks on the same date whose own [start, start+plan) window intersects this one's. A warning, never a block. */
 function overlaps(date,start,planMin,excludeId){const s=tm(start),e=s+planMin;
-  return S.tasks.filter(x=>x.id!==excludeId&&x.date===date&&x.start&&s<tm(x.start)+x.plan&&tm(x.start)<e)}
-function overlapFlash(ov){return ov.length?"Figyelem: ütközik "+ov.map(x=>'„'+x.title+'” ('+x.start+'–'+hm(tm(x.start)+x.plan)+')').join(", ")+" idősávjával.":""}
+  return S.tasks.filter(x=>x.id!==excludeId&&x.date===date&&x.start).concat(calBusy(date)).filter(x=>s<tm(x.start)+x.plan&&tm(x.start)<e)}
+/* Calendar events: a read-only layer loaded from an .ics file (the Signal bot sends one). They are never tasks: they do not carry over and cannot be ticked off.
+   Each event: {id, date, start ("HH:MM", null = all day), plan (minutes), title, cal (calendar name)}. */
+function calDay(d){return S.cal.events.filter(e=>e.date===d)}
+function calBusy(d){return calDay(d).filter(e=>e.start).map(e=>({id:"cal:"+e.id,title:e.title,start:e.start,plan:e.plan,isCal:true}))}
+function overlapFlash(ov){return ov.length?"Figyelem: ütközik "+ov.map(x=>(x.isCal?"a naptáradban ":"")+'„'+x.title+'” ('+x.start+'–'+hm(tm(x.start)+x.plan)+')').join(", ")+" idősávjával.":""}
 /* Unfinished tasks from earlier days move to today automatically, losing their old time so they can get a new one. Runs once per calendar day. */
 function carryOver(){const t=today();if(S.lastSeen===t)return;
   const st=stale();
@@ -643,10 +652,17 @@ function viewNapirend(){const w=weekDates();if(!pDate||!w.includes(pDate))pDate=
   const by=dayPlanMins(d),sum=MK.reduce((a,k)=>a+by[k],0);
   if(sum)h+='<div class="strip" aria-hidden="true">'+MK.map(k=>by[k]?'<i style="width:'+(by[k]/sum*100)+'%;background:var(--'+k+')"></i>':"").join("")+'</div>'+
     '<div class="legend" style="margin-bottom:14px">'+MK.filter(k=>by[k]).map(k=>'<span><b style="background:var(--'+k+')"></b>'+MODES[k]+" "+fm(by[k])+'</span>').join("")+'</div>';
-  const all=S.tasks.filter(t=>t.date===d),sch=all.filter(t=>t.start).sort((a,b)=>tm(a.start)-tm(b.start)),loose=all.filter(t=>!t.start);
-  h+='<h2>Beütemezve</h2>'+(sch.length?'<ul class="tasks">'+sch.map(t=>taskHtml(t,isToday)).join("")+'</ul>':'<div class="slot">Nincs időponthoz kötött feladatod erre a napra. Nyiss meg egyet alább, és adj neki időpontot.</div>');
+  const all=S.tasks.filter(t=>t.date===d),loose=all.filter(t=>!t.start),ev=calDay(d),allDay=ev.filter(e=>!e.start);
+  const sch=all.filter(t=>t.start).concat(ev.filter(e=>e.start).map(e=>Object.assign({},e,{isCal:true}))).sort((a,b)=>tm(a.start)-tm(b.start));
+  h+='<h2>Beütemezve</h2>'+(allDay.length?'<div class="calday" aria-label="Egész napos események a naptáradban">'+allDay.map(e=>'<span>'+calIc(14)+' '+esc(e.title)+'</span>').join("")+'</div>':"")+
+    (sch.length?'<ul class="tasks">'+sch.map(t=>t.isCal?calHtml(t):taskHtml(t,isToday)).join("")+'</ul>':'<div class="slot">Nincs időponthoz kötött feladatod erre a napra. Nyiss meg egyet alább, és adj neki időpontot.</div>');
   h+='<h2>Időpont nélkül</h2>'+(loose.length?'<ul class="tasks">'+loose.map(t=>taskHtml(t,isToday)).join("")+'</ul>':'<p class="muted small">Minden mai feladatnak van időpontja.</p>');
   return h}
+
+function calIc(px){return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px">'+NAV_IC.nap+'</svg>'}
+/* A calendar event's row in the day plan: same shape as a task row, but nothing to tick, start or open. */
+function calHtml(e){return '<li class="task cal"><div class="top"><span class="calic" aria-hidden="true">'+calIc(20)+'</span><div class="body"><span class="title">'+esc(e.title)+'</span>'+
+  '<span class="meta"><b>'+e.start+'–'+hm(tm(e.start)+e.plan)+'</b> · a naptáradból'+(e.cal?' · '+esc(e.cal):"")+'</span></div></div></li>'}
 
 /* ---------- pet ---------- */
 /* The pet is happier the more focus the day holds, and grows (look, manners, tricks) with total focus minutes.
@@ -1114,7 +1130,7 @@ function bestPart(){const st=sessStats(),a=st.byDay.filter(x=>x.rated>=3).sort((
   const k=Object.keys(hb).sort((x,y)=>hb[y]-hb[x])[0];return hb[k]>=60?k:""}
 /* Free windows left today between already-scheduled tasks, from now (or 7:00) to 22:00. */
 function freeWindows(d,nm){const DAYSTART=7*60,DAYEND=22*60,start=Math.max(nm,DAYSTART);
-  const busy=S.tasks.filter(t=>t.date===d&&t.start).map(t=>[tm(t.start),tm(t.start)+t.plan]).sort((a,b)=>a[0]-b[0]);
+  const busy=S.tasks.filter(t=>t.date===d&&t.start).concat(calBusy(d)).map(t=>[tm(t.start),tm(t.start)+t.plan]).sort((a,b)=>a[0]-b[0]);
   const out=[];let cur=start;
   busy.forEach(([s,e])=>{if(e<=cur)return;if(s>cur)out.push([cur,Math.min(s,DAYEND)]);cur=Math.max(cur,e)});
   if(cur<DAYEND)out.push([cur,DAYEND]);
@@ -1290,6 +1306,11 @@ function viewBeall(){const s=S.settings,T=s.targets;
     '<div class="row" style="margin-bottom:10px"><button class="btn'+(eqs.on?"":" ghost")+'" data-act="eqon">'+(eqs.on?"Kikapcsolás":"Bekapcsolás")+'</button></div>'+
     (eqs.on?'<p class="small" style="margin-bottom:4px">A mai kis lépés megjelenik:</p><div class="row chips" role="group" aria-label="Gyakoriság">'+[["napi","Naponta"],["3","Hétfőn, szerdán, pénteken"],["keres","Csak ha kérem"]].map(f=>'<button data-act="eqfreq" data-k="'+f[0]+'" aria-pressed="'+(eqs.freq===f[0])+'">'+f[1]+'</button>').join("")+'</div>':"")+'</div>';
   h+='</details>';
+  const cn=S.cal.events.filter(e=>e.date>=today()).length;
+  h+=sec("naptar","Naptár")+'<div class="panel"><p style="margin-bottom:10px">Írd meg a Signal-botnak: „küldd a heti naptárt”. A fájlt, amelyet visszaküld, töltsd be ide, és a Napirendben a feladataid mellett a naptárad eseményeit is látod. Csak az időpontot, a címet és a naptár nevét tároljuk.</p>'+
+    (S.cal.loadedAt?'<p class="small" style="margin-bottom:10px">'+(cn?cn+" eseményt látsz a naptáradból":"Nincs előttünk álló esemény a betöltött naptárban")+'. Utoljára '+new Date(S.cal.loadedAt).toLocaleString("hu-HU",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"})+'-kor töltötted be.</p>':"")+
+    '<div class="row"><label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer;position:relative">Naptár betöltése fájlból<input type="file" id="cal-file" accept=".ics,text/calendar" style="position:absolute;width:1px;height:1px;opacity:0"></label>'+
+    (S.cal.loadedAt?'<button class="btn ghost sm" data-act="calclear">Naptár eltávolítása</button>':"")+'</div></div></details>';
   h+=sec("adat","Adatok és bemutató")+'<div class="panel"><p style="margin-bottom:12px"><button class="btn ghost sm" data-act="introAgain">A bemutató újra</button></p><p style="margin-bottom:10px">'+(syncOn?"A fiókodba mentjük az adataidat, így másik eszközön is ugyanezt látod.":"Az adataidat most ezen az eszközön, ebben a böngészőben tároljuk.")+'</p>'+
     '<p class="small" style="margin-bottom:8px">Mentsd el időnként az adataidat egy fájlba. Ebből másik gépen vagy böngészőben is visszatöltheted őket.</p>'+
     '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-act="export">Mentés fájlba</button>'+
@@ -1454,6 +1475,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(
       const rq=document.getElementById("r-eq");if(rq){r.eq=rq.value.trim().slice(0,600);r.eqq=dayPick(EQ_EVE,"e")}
       r.first=first;S.reviews[d]=r;flash="Elmentettük a visszatekintést."+(first?" A holnapi első feladat bekerült a holnapi listába.":"");save();break}
     case "export":exportData();return;
+    case "calclear":S.cal={events:[],loadedAt:0};save();flash="Eltávolítottuk a betöltött naptárat.";break;
     case "impok":if(pendingImport){S=pendingImport;S.updatedAt=Date.now();pendingImport=null;save();flash="Visszatöltöttük az adataidat."}break;
     case "impno":pendingImport=null;break;
     case "reset":if(!confirmReset){confirmReset=true;break}
@@ -1476,8 +1498,40 @@ function readImport(file){const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object"||!d.settings||!Array.isArray(d.tasks))throw 0;pendingImport=normalize(d)}
     catch(e){pendingImport=null;flash="Ez a fájl nem Horárium-mentés, ezért nem töltöttük vissza."}render()};
   r.readAsText(file)}
+/* Reads the events of an .ics file for today and the next 7 days. Recurring events are expected already expanded (the Signal bot sends one VEVENT per
+   occurrence); a VEVENT that still carries an RRULE shows only its first occurrence. Times ending in Z are UTC; other times are read as local wall time. */
+const CAL_DAYS=8;
+function icsUnesc(v){return v.replace(/\\([\\;,])/g,"$1").replace(/\\[nN]/g," ").trim()}
+function icsTime(v){const m=/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?$/.exec(v||"");if(!m)return null;
+  if(!m[4])return{date:m[1]+"-"+m[2]+"-"+m[3],allDay:true};
+  const d=m[7]?new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])):new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]);
+  return{date:ymd(d),min:d.getHours()*60+d.getMinutes(),ms:d.getTime()}}
+function icsDur(v){const m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(v||"");return m?((+m[1]||0)*1440+(+m[2]||0)*60+(+m[3]||0)):null}
+function parseIcs(text){if(!/BEGIN:VCALENDAR/.test(text))return null;
+  const lines=text.replace(/\r?\n[ \t]/g,"").split(/\r?\n/),from=today(),to=ymd(addDays(new Date(),CAL_DAYS-1)),out=[];let ev=null,calName="";
+  for(const ln of lines){const k=ln.indexOf(":");if(k<0)continue;const head=ln.slice(0,k),val=ln.slice(k+1),name=head.split(";")[0].toUpperCase();
+    if(name==="BEGIN"&&val==="VEVENT"){ev={};continue}
+    if(name==="X-WR-CALNAME"&&!ev){calName=icsUnesc(val);continue}
+    if(!ev)continue;
+    if(name==="END"&&val==="VEVENT"){const st=icsTime(ev.DTSTART);
+      if(st&&ev.SUMMARY!==undefined&&!/^CANCELLED$/i.test(ev.STATUS||"")){const title=icsUnesc(ev.SUMMARY).slice(0,120)||"(cím nélkül)",cal=icsUnesc(ev.CATEGORIES||calName).split(",")[0].slice(0,40),uid=ev.UID||title;
+        if(st.allDay){const en=icsTime(ev.DTEND);let d=parseD(st.date);const last=en&&en.allDay?ymd(addDays(parseD(en.date),-1)):st.date;
+          for(let i=0;i<62&&ymd(d)<=last;i++,d=addDays(d,1)){const ds=ymd(d);if(ds>=from&&ds<=to)out.push({id:uid+"@"+ds,date:ds,start:null,plan:0,title,cal})}}
+        else{const en=icsTime(ev.DTEND),dur=icsDur(ev.DURATION);let len=en&&en.ms?Math.round((en.ms-st.ms)/60000):dur!==null?dur:60;
+          len=Math.max(5,Math.min(len,1440-st.min));
+          if(st.date>=from&&st.date<=to)out.push({id:uid+"@"+st.date,date:st.date,start:hm(st.min),plan:len,title,cal})}}
+      ev=null;continue}
+    if(ev[name]===undefined)ev[name]=val}
+  return out.sort((a,b)=>a.date.localeCompare(b.date)||(a.start?tm(a.start):-1)-(b.start?tm(b.start):-1))}
+function readCal(file){const r=new FileReader();
+  r.onload=()=>{const ev=parseIcs(String(r.result||""));
+    if(!ev)flash="Ez a fájl nem naptárfájl, ezért nem töltöttük be.";
+    else{S.cal={events:ev,loadedAt:Date.now()};save();flash=ev.length?"Betöltöttük a naptáradat: "+ev.length+" esemény a következő "+CAL_DAYS+" napra.":"A fájlban nem találtunk eseményt a következő "+CAL_DAYS+" napra."}
+    render()};
+  r.readAsText(file)}
 document.addEventListener("change",e=>{const i=e.target,ds=i.dataset||{};
   if(i.id==="imp-file"){if(i.files&&i.files[0])readImport(i.files[0]);return}
+  if(i.id==="cal-file"){if(i.files&&i.files[0])readCal(i.files[0]);i.value="";return}
   if(!ds.set)return;
   if(ds.set==="petname"){S.settings.pet.name=i.value.trim().slice(0,20);save();render();return}
   const v=+String(i.value).replace(",",".");
