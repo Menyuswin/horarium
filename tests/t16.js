@@ -8,7 +8,7 @@ await pg.click('[data-act="eqopen"]');ok(await pg.isVisible('.eqcard'),'small st
 const t1=await pg.textContent('.eqcard');await pg.click('[data-act="eqnext"]');const t2=await pg.textContent('.eqcard');
 ok(t1!==t2&&t1.split('·')[1].slice(0,8)===t2.split('·')[1].slice(0,8),'another step, same area');
 await pg.click('[data-act="eqdone"]');ok(!(await pg.isVisible('.eqcard'))&&await pg.evaluate(()=>S.eqDone===1),'step done');
-ok((await pg.textContent('#app')).includes('büszke rád: ez a kis lépés is számít'),'pet reacts to step');
+ok((await pg.textContent('#app')).includes('Büszke vagyok rád: ez a kis lépés is számít'),'pet reacts to step');
 // feeling after a block
 await pg.fill('#f-title','Írás');await pg.click('[data-act="add"]');await pg.click('[data-act="start"]');await pg.click('[data-act="go"]');
 await pg.evaluate(()=>{S.timer.startAt-=40*60000});await pg.click('[data-act="stop"]');

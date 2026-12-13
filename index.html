@@ -538,9 +538,9 @@ function logSession(t,min,endAt,outcome){if(min<1)return null;const task=find(t.
     start:t.began||t.startAt,end:endAt,intent:t.intent||"",doneWhen:t.doneWhen||"",outcome:outcome||"",distraction:"",pauses:t.pauses||[],distractions:t.distractions||[]};
   S.sessions.push(x);const before=petLevel(S.petMins||0);S.petMins=(S.petMins||0)+min;const after=petLevel(S.petMins);
   if(S.settings.pet.on&&x.planned>=5&&x.actual>=x.planned*.8){
-    S.petNote={at:Date.now(),text:petName()+(x.actual>=x.planned?" büszke rád: a blokk végig kitartott, pontosan annyi, amennyit terveztél.":" örül: a blokk nagyjából a tervezett ideig tartott.")};
+    S.petNote={at:Date.now(),text:(x.actual>=x.planned?"Büszke vagyok rád: a blokk végig kitartott, pontosan annyi, amennyit terveztél.":"Örülök: a blokk nagyjából a tervezett ideig tartott.")};
     setTimeout(()=>petTrick("hearts"),700)}
-  if(after>before&&S.settings.pet.on)flash=petName()+" szintet lépett: "+PET_NAMES[after]+". Újdonság: "+PET_UNLOCK[after]+".";
+  if(after>before&&S.settings.pet.on)flash="Szintet léptem: "+PET_NAMES[after]+". Újdonság: "+PET_UNLOCK[after]+".";
   return x}
 function stopTimer(silent){const t=S.timer;if(!t)return;
   if(t.phase==="focus"){const el=Math.min(tNow(t)-t.startAt,t.durMs),m=Math.round(el/60000),task=find(t.taskId);
@@ -723,12 +723,12 @@ const PET_LV=[0,45,120,240,420,660,960];
 const PET_NAMES=["Félénk kölyök","Barátkozó","Kedves","Játékos","Ragaszkodó","Imádnivaló","Legjobb barát"];
 const PET_UNLOCK=["","masni és a megfordulás","virág és az ugrándozás","sál és a szívecskék","parti sapka és a tánc","a bukfenc","korona"];
 const PET_TRICKS=[["lick","megnyalja a száját",0],["spin","megfordul",1],["hop","ugrándozik",2],["hearts","szívecskéket küld",3],["dance","táncol",4],["flip","bukfencet vet",5]];
-const PET_MOOD=[["{n} még álmos, de örül, hogy itt van.","{n} nyújtózkodik, és várja az első közös blokkot.","{n} összegömbölyödve szunyókál. Egy kis fókusz, és felébred."],
-  ["{n} kíváncsian figyel.","{n} felkapta a fejét: érzi, hogy elindult a nap.","{n} a közeledben ül, és figyeli, mivel foglalkozol."],
-  ["{n} jókedvű, tetszik neki ez a nap.","{n} elégedett, szépen halad a nap.","{n} vidám, jó ma a hangulata."],
-  ["{n} nagyon boldog.","{n} ragyog, ilyen napot szeret.","{n} alig bír magával, annyira örül."],
-  ["{n} ujjong, ma sokat fókuszáltak együtt.","{n} büszke rád, és ezt nem is titkolja.","{n} táncra perdülne, ez nagyon jó nap."]];
-const PET_RUN=["{n} melletted ül, és szurkol.","{n} csendben vigyáz a figyelmedre.","{n} halkan szuszog, hogy ne zavarjon."];
+const PET_MOOD=[["Még álmos vagyok, de örülök, hogy itt vagy.","Nyújtózkodom, és várom az első közös blokkot.","Összegömbölyödve szunyókálok. Egy kis fókusz, és felébredek."],
+  ["Kíváncsian figyellek.","Felkaptam a fejem: érzem, hogy elindult a nap.","A közeledben ülök, és figyelem, mivel foglalkozol."],
+  ["Jókedvű vagyok, tetszik nekem ez a nap.","Elégedett vagyok, szépen halad a nap.","Vidám vagyok, jó ma a hangulatom."],
+  ["Nagyon boldog vagyok.","Ragyogok, ilyen napot szeretek.","Alig bírok magammal, annyira örülök."],
+  ["Ujjongok, ma sokat fókuszáltunk együtt.","Büszke vagyok rád, és ezt nem is titkolom.","Táncra perdülnék, ez nagyon jó nap."]];
+const PET_RUN=["Melletted ülök, és szurkolok.","Csendben vigyázok a figyelmedre.","Halkan szuszogok, hogy ne zavarjalak."];
 /* Picks one of several phrasings by date, so the text stays the same within a day and changes from day to day. */
 function dayPick(a,salt){const k=today()+(salt||"");let h=7;for(const c of k)h=(h*31+c.charCodeAt(0))>>>0;return a[h%a.length]}
 function petName(){const c=S.settings.pet;return c.name||PETS[c.species].def}
@@ -831,9 +831,9 @@ setInterval(()=>{if(document.hidden||petBusy||!S.settings.pet.on||petReduced()||
 function dayStory(){const d=today(),on=S.settings.pet.on,n=petName(),d0=parseD(d).getTime(),
     ss=S.sessions.filter(x=>x.start>=d0&&x.start<d0+86400000&&x.actual>=1),mins=ss.reduce((a,x)=>a+x.actual,0),
     done=S.tasks.filter(t=>t.date===d&&t.completed),open=S.tasks.filter(t=>t.date===d&&!t.completed),out=[],P=(a,k)=>dayPick(a,"s"+k).replace(/\{n\}/g,n);
-  if(!mins)out.push(P(["Ma nem gyűlt fókuszidő, és ez rendben van. Nem minden nap egyforma.","Ma más volt a fontos, nem a fókusz. Ez is egy nap, és így van jól."],0)+(on?" "+P(["{n} addig szunyókál egyet.","{n} holnap is itt lesz, és várja."],1):""));
+  if(!mins)out.push(P(["Ma nem gyűlt fókuszidő, és ez rendben van. Nem minden nap egyforma.","Ma más volt a fontos, nem a fókusz. Ez is egy nap, és így van jól."],0)+(on?" "+P(["Addig szunyókálok egyet.","Holnap is itt leszek, és várlak."],1):""));
   else{const tone=mins>=180?["Kiemelkedő nap volt.","Ez igazán tartalmas nap volt."]:mins>=60?["Szép, kiegyensúlyozott nap.","Jó ritmusú nap volt."]:["Kis lépés, de lépés.","Szerény, de valódi haladás."];
-    out.push("Ma "+fm(mins)+" fókusz gyűlt össze "+ss.length+" blokkban. "+P(tone,2)+(on?" "+P(mins>=180?["{n} ma nagyon büszke rád.","{n} ujjongva ünnepli a napot."]:mins>=60?["{n} elégedetten heverészik.","{n} jókedvűen nyújtózkodik."]:["{n} ennek is örül.","{n} minden percet értékel."],3):""));
+    out.push("Ma "+fm(mins)+" fókusz gyűlt össze "+ss.length+" blokkban. "+P(tone,2)+(on?" "+P(mins>=180?["Ma nagyon büszke vagyok rád.","Ujjongva ünneplem a napot."]:mins>=60?["Elégedetten heverészek.","Jókedvűen nyújtózkodom."]:["Ennek is örülök.","Minden percet értékelek."],3):""));
     const best=ss.filter(x=>x.outcome==="igen").sort((a,b)=>b.actual-a.actual)[0];
     if(best)out.push("A legjobb blokk: „"+best.title+"”, "+fm(best.actual)+(best.intent?". Így indította: „"+best.intent+"”":"")+".")}
   const mo=S.morning[d];if(mo&&mo.text){const t=find(mo.taskId);
@@ -844,7 +844,7 @@ function dayStory(){const d=today(),on=S.settings.pet.on,n=petName(),d0=parseD(d
   const dt=ss.reduce((a,x)=>a+(x.distractions||[]).length,0),dd=ss.reduce((a,x)=>a+(x.distractions||[]).filter(y=>y.taskId).length,0);
   if(dt)out.push("A blokkok közben "+dt+" zavaró gondolatot írtál le, és nem hagytad elveszni"+(dd?" ("+dd+" teendő lett belőle)":"")+".");
   if(open.length)out.push(open.length+" feladat nyitva maradt. Holnap egy kattintással áthozhatod"+(open.length>1?" őket, most nem kell foglalkoznod velük.":", most nem kell foglalkoznod vele."));
-  if(new Date().getHours()>=19)out.push(on?P(["{n} jó éjszakát kíván.","{n} már a helyén szuszog. Jó pihenést!","{n} holnap is itt lesz. Jó éjszakát!"],4):"Jó pihenést!");
+  if(new Date().getHours()>=19)out.push(on?P(["Jó éjszakát kívánok.","Már a helyemen szuszogok. Jó pihenést!","Holnap is itt leszek. Jó éjszakát!"],4):"Jó pihenést!");
   return out}
 /* ---------- today: hero card ---------- */
 /* The one thing that matters now: the current block, the task to start, a countdown and one big button. */
@@ -876,7 +876,7 @@ function morningHtml(){const d=today(),m=S.morning[d],on=S.settings.pet.on;
   if(m&&m.skip)return"";
   if(m&&m.text)return"";
   const hr=new Date().getHours(),hi=hr<10?"Jó reggelt!":hr<18?"Szép napot!":"Jó estét!";
-  return '<div class="panel" style="margin-bottom:14px"><p class="muted small">'+hi+(on?" "+esc(petName())+" már kíváncsi, mi lesz ma.":"")+'</p>'+
+  return '<div class="panel" style="margin-bottom:14px"><p class="muted small">'+hi+(on?" Már kíváncsi vagyok, mi lesz ma.":"")+'</p>'+
     '<h3 style="margin:4px 0 8px">Mi az az egy dolog, amire ma este büszke lennél?</h3>'+
     '<label class="field"><span class="small">Írd le egy mondatban</span><input type="text" id="mo-text" maxlength="120" autocomplete="off"></label>'+
     '<div class="modes" role="group" aria-label="Mód">'+MK.filter(k=>k!=="edzes").map(k=>'<button data-act="fmode" data-k="'+k+'" style="--c:var(--'+k+')" aria-pressed="'+(formMode===k)+'">'+MODES[k]+'</button>').join("")+'</div>'+
@@ -916,7 +916,7 @@ function logoSvg(cls){return '<svg class="'+(cls||"logo")+'" viewBox="0 0 100 10
 const INTRO_PAGES=[
   ["Tervezd meg a napot","Minden feladatnak te adsz időpontot és időtartamot a Napirendben, amikor csak akarod. Ha két feladat időben ütközik, szólunk, de a döntés a tiéd. A be nem fejezett feladatok másnap automatikusan új időpontra várnak.",1],
   ["Fókuszáljon, szándékkal","A feladat melletti ▶ gombbal indul egy fókuszblokk. Előbb leírod, mit fogsz csinálni, és mikor lesz kész. Ha közbejön valami, szüneteltethetsz, vagy egy sorban feljegyezheted, és a gondolat nem vész el.",2],
-  ["{n} együtt fejlődik veled","Minden fókuszperccel egy kicsit vidámabb és ügyesebb lesz: új kinézetet kap és trükköket tanul. Semmit nem veszít el soha, legfeljebb álmos, ha aznap még nem dolgoztatok együtt.",3],
+  ["Együtt fejlődünk","Minden fókuszperccel egy kicsit vidámabb és ügyesebb leszek: új kinézetet kapok és trükköket tanulok. Semmit nem veszítek el soha, legfeljebb álmos vagyok, ha aznap még nem dolgoztunk együtt.",3],
   ["Önismeret, kedvesen","Naponta egy apró, néhány perces gyakorlat: egy érzés megnevezése, egy jó szó valakinek, egy perc légzés a társaddal. Így nem csak hatékonyabb leszel, az érzelmi intelligenciád is fejlődik. Mindig kihagyható.",3],
   ["Este két perc","Az Este nézet néhány kedves mondatban összefoglalja a napot. A Hét nézet megmutatja, mikor és milyen hosszú blokkokban sikerül a legjobban a fókusz.",4]];
 function viewIntro(){const c=S.settings.pet,n=petName(),last=INTRO_PAGES.length+2,st=Math.min(introStep,last);
@@ -936,7 +936,7 @@ function viewIntro(){const c=S.settings.pet,n=petName(),last=INTRO_PAGES.length+
     (c.on?'<label class="field"><span>Hogy hívják?</span><input type="text" id="intro-name" maxlength="20" placeholder="'+esc(PETS[c.species].def)+'" value="'+esc(c.name)+'" autocomplete="off"></label>':"")+
     '<p style="margin-bottom:12px"><button class="small muted" data-act="introNoPet" style="text-decoration:underline">'+(c.on?"Inkább kisállat nélkül":"Mégis kérek kisállatot")+'</button></p>'+nav(2,"Tovább")}
   else if(st<last){const pg=INTRO_PAGES[st-2];
-    h+=big(pg[2])+'<p class="muted small">'+(st-1)+' / '+INTRO_PAGES.length+'</p><h1>'+esc(pg[0].replace("{n}",c.on?n:"A haladása"))+'</h1><p class="ilead">'+esc(c.on||st!==4?pg[1]:"A Hét nézetben látod, hogyan gyűlik a fókuszidőd, és mikor sikerül a legjobban.")+'</p>'+nav(st+1,"Tovább")+skip}
+    h+=big(pg[2])+'<p class="muted small">'+(st-1)+' / '+INTRO_PAGES.length+'</p><h1>'+esc(c.on||pg[0]!=="Együtt fejlődünk"?pg[0]:"A haladásod")+'</h1><p class="ilead">'+esc(c.on||st!==4?pg[1]:"A Hét nézetben látod, hogyan gyűlik a fókuszidőd, és mikor sikerül a legjobban.")+'</p>'+nav(st+1,"Tovább")+skip}
   else h+=big(4)+'<h1>Az első lépés</h1><p class="ilead">Mi az az egy dolog, amire ma este büszke lennél? Írd le, és ez lesz a mai kiemelt feladatod.</p>'+
     '<label class="field"><span>Egy mondatban</span><input type="text" id="intro-one" maxlength="120" autocomplete="off" placeholder="pl. Befejezem az ajánlatot"></label>'+
     '<div class="row inav"><button class="btn ghost" data-act="intro" data-s="'+(st-1)+'">Vissza</button><button class="btn" data-act="introdone" data-one="1">Indulás</button></div>'+
@@ -947,8 +947,8 @@ function introSaveName(){const i=document.getElementById("intro-name");if(i)S.se
 /* Four groups by pleasantness and energy. Naming the feeling is the exercise itself. */
 const FEELS={kn:["lelkes","büszke","kíváncsi","vidám"],kk:["nyugodt","elégedett","hálás","ellazult"],nn:["feszült","ideges","türelmetlen","szorongó"],nk:["fáradt","csalódott","unott","szomorú"]};
 const FEELQ={};Object.keys(FEELS).forEach(q=>FEELS[q].forEach(w=>FEELQ[w]=q));
-const FEEL_PET={kn:["{n} veled együtt örül.","{n} ugrálna örömében."],kk:["{n} nyugodtan pihen melletted.","{n} elégedetten heverészik."],
-  nn:["{n} közelebb húzódik. Egy perc légzés segíthet.","{n} csendben melléd ül. Nem kell sietni."],nk:["Itt vagyok. {n} szerint megérdemelsz egy kis pihenőt.","{n} hozzád bújik. Holnap új nap."]};
+const FEEL_PET={kn:["Veled együtt örülök.","Ugrálnék örömömben."],kk:["Nyugodtan pihenek melletted.","Elégedetten heverészek."],
+  nn:["Közelebb húzódom. Egy perc légzés segíthet.","Csendben melléd ülök. Nem kell sietni."],nk:["Itt vagyok. Szerintem megérdemelsz egy kis pihenőt.","Hozzád bújok. Holnap új nap."]};
 function feelChips(ctx){return '<div class="feels" role="group" aria-label="Érzés">'+Object.keys(FEELS).map(q=>'<div class="frow f'+q+'">'+FEELS[q].map(w=>
   '<button data-act="feel" data-w="'+w+'" data-ctx="'+ctx+'" aria-pressed="'+((ctx==="r"?feelSel:feelPet)===w)+'">'+w+'</button>').join("")+'</div>').join("")+'</div>'}
 function recordFeel(w,sid,text){if(!FEELQ[w]&&!text)return;const q=FEELQ[w]||"";S.feel.push({at:Date.now(),w:w||"",q,sid:sid||"",text:text||""});if(!q)return;
@@ -1147,7 +1147,7 @@ function breathHtml(){const c=S.settings.pet;
     '<p id="br-txt" class="dintent">Belégzés…</p><p id="br-left" class="dsmall"></p>'+
     '<div class="row dbtns"><button class="btn ghost" data-act="breathend">Befejezem</button></div></div>'}
 function breathTick(){if(!breathOn)return;const el=Date.now()-breathOn,a=document.getElementById("br-txt"),l=document.getElementById("br-left");
-  if(el>=60000){breathOn=0;S.breaths=(S.breaths||0)+1;if(S.settings.pet.on)S.petNote={at:Date.now(),text:petName()+": köszönöm, hogy együtt lélegeztünk."};save();render();return}
+  if(el>=60000){breathOn=0;S.breaths=(S.breaths||0)+1;if(S.settings.pet.on)S.petNote={at:Date.now(),text:"Köszönöm, hogy együtt lélegeztünk."};save();render();return}
   if(a)a.textContent=el%10000<4000?"Belégzés…":"Kilégzés…";if(l)l.textContent="Még "+Math.ceil((60000-el)/1000)+" másodperc"}
 setInterval(breathTick,250);
 /* Weekly emotion map from the feelings of the last 7 days, with one lesson when the data can carry it. */
@@ -1441,7 +1441,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(
       feelReply=kindReply(feelPet,txt);recordFeel(feelPet,"",txt);feelPet="";save();break}
     case "feelclose":feelOpen=false;feelReply="";break;
     case "eqdone":{const q=eqToday();S.eqd[q.d]=Object.assign(q.e,{done:true,a:q.a,i:q.i});S.eqDone=(S.eqDone||0)+1;
-      if(S.settings.pet.on){S.petNote={at:Date.now(),text:petName()+" büszke rád: ez a kis lépés is számít."};setTimeout(()=>petTrick("hearts"),500)}save();break}
+      if(S.settings.pet.on){S.petNote={at:Date.now(),text:"Büszke vagyok rád: ez a kis lépés is számít."};setTimeout(()=>petTrick("hearts"),500)}save();break}
     case "eqnext":{const q=eqToday();S.eqd[q.d]=Object.assign(q.e,{shift:(q.e.shift||0)+1});save();break}
     case "eqskip":{const q=eqToday();S.eqd[q.d]=Object.assign(q.e,{skip:true});save();break}
     case "eqask":{const q=eqToday();S.eqd[q.d]=Object.assign(q.e,{asked:true});save();break}
